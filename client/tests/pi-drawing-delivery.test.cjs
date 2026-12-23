@@ -97,6 +97,23 @@ test('an older deliverable and a fresh verification screenshot cannot satisfy a 
   assert.equal(requests.length, 2);
 });
 
+test('a drawing requested as HTML completes with the page and a verification screenshot', async t => {
+  const page = '<!doctype html><title>Pelican</title>' + svg;
+  const { session, requests, draft } = await setup(t, (count, dir) => {
+    if (count === 1) return write(path.join(dir, 'pelican-bike.html'), page);
+    const evidence = path.join(dir, '.soduwork', 'evidence');
+    fs.mkdirSync(evidence, { recursive: true });
+    fs.writeFileSync(path.join(evidence, 'pelican-bike.png'), png);
+    return answer('改好了。页面在 `pelican-bike.html`，核验截图在 `.soduwork/evidence/pelican-bike.png`。');
+  }, { ephemeral: false });
+  const result = await session.submit('画个鹈鹕骑自行车的html').completion;
+  assert.equal(fs.readFileSync(path.join(draft, 'pelican-bike.html'), 'utf8'), page);
+  assert.equal(result.ok, true, result.reason);
+  assert.equal(result.snapshot.status, 'idle');
+  assert.equal(session.historyRow().state, 'completed');
+  assert.equal(requests.length, 2);
+});
+
 test('a verified first-pass local drawing completes even when the answer does not mention its filename', async t => {
   const { session, draft, requests } = await setup(t, (count, dir) => count === 1
     ? write(path.join(dir, 'cat.svg'), svg) : answer('成品在这里。'));

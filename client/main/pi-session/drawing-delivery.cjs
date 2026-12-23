@@ -3,6 +3,7 @@
 const path = require('node:path');
 const crypto = require('node:crypto');
 const { MARKER, lastAssistantText } = require('./output-continuation');
+const { formatExclusions } = require('../conversation/delivery-selection');
 const namedFiles = require('../../core/named-deliverables');
 
 const DRAW = /^(?:(?:请|帮我|给我|麻烦|再|能不能|可以)\s*)*(?:绘制|画(?!面|质|风|法|笔|师|家))|^(?:(?:can|could|would) you\s+)?(?:please\s+)?(?:draw|paint|illustrate)\s+/i;
@@ -18,10 +19,30 @@ const RECOVERY = [
   '</soduwork-internal-output-continue>',
 ].join('\n');
 
+// "Draw" can describe the contents of an HTML deliverable. A website used
+// as the subject or destination of a drawing still needs an image receipt.
+function webOutput(value) {
+  if (!/\b(?:html?|html5|web\s*page)\b|网页/i.test(value)) return false;
+  const { positive } = formatExclusions(value);
+  // Inline SVG is part of the page. A separately requested image still
+  // requires its own receipt, even if an HTML file is also requested.
+  const outputs = positive.replace(/(?:内嵌|内联|嵌入|\binline|\bembedded)\s*svg\b|用\s*svg\s*(?=(?:来)?(?:绘制|实现|画))/gi, ' ');
+  if (/\b(?:png|jpe?g|webp|gif|svg)\b/i.test(outputs) ||
+      /(?:另|同时|并|还要|以及|和).{0,12}(?:图片|原图|插图|插画)|\b(?:and|also)\b.{0,24}\b(?:image|picture|illustration)\b/i.test(outputs)) return false;
+
+  if (/(?:保存为|导出为|输出|\bsave\s+as)\s*\S+\.html?\b/i.test(positive)) return true;
+  if (/\b(?:in|as|using)\s+(?:an?\s+)?(?:single[ -])?html5?\b/i.test(positive)) return true;
+  if (/\b(?:draw|create|make|as)\s+(?:an?\s+)?(?:single[ -])?(?:html5?\s+(?:page|file|animation)|web\s*page)(?=\s*(?:$|[.,!]|\bwith\b))/i.test(positive)) return true;
+  return positive.split(/[，,。.!！；;\n]/).some(clause => {
+    if (/用于|用在|放[到在]|嵌入|插入/.test(clause)) return false;
+    return /(?:^|的|个|份|生成|输出为?|交付|保存为|导出为?|做成|用|以)\s*(?:单文件\s*)?(?:html5?\s*(?:文件|网页|页面|动画|格式|实现|绘制|制作|呈现)?|网页)\s*$/i.test(clause);
+  });
+}
+
 function requested(text) {
   const value = String(text || '').trim();
   return value.length <= 2048 && !INLINE.test(value) && !OTHER_FORMAT.test(value) &&
-    (DRAW.test(value) || MAKE_IMAGE.test(value) && !IMAGE_SOFTWARE.test(value));
+    (DRAW.test(value) || MAKE_IMAGE.test(value) && !IMAGE_SOFTWARE.test(value)) && !webOutput(value);
 }
 
 function requestedType(text) {

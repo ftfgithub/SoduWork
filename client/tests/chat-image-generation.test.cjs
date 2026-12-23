@@ -33,6 +33,21 @@ test('original drawing requests distinguish the subject from software, instructi
     assert.equal(requested(text), false, text);
 });
 
+test('HTML as the requested output differs from an image for or about a web page', () => {
+  const { requested } = require('../main/pi-session/drawing-delivery.cjs');
+  for (const text of ['画个鹈鹕骑自行车的html', '请画一个会动的 HTML 页面。', '画一只小猫，保存为 cat.htm',
+    '画个小猫的网页，不要 PNG', '画一只小猫，用 HTML 实现', '画个小猫，生成 HTML 文件',
+    '画个小猫的 HTML，内嵌 SVG', '画个小猫的 HTML，用 SVG 绘制', 'Draw a pelican in HTML.',
+    'Draw a cat as a single HTML file.', 'Draw a web page with an animated cat.'])
+    assert.equal(requested(text), false, text);
+  for (const text of ['画一张介绍 HTML 的海报', '画个网页用的插图', '画只猫，不要 HTML',
+    '画一个小猫的 HTML 页面，同时导出 PNG', '画一张插图，用于我的网页', '画一张图片，放到这个 HTML 页面',
+    '画一只猫，输出 HTML，并附上原图', 'Draw a poster about HTML.', 'Draw an HTML logo.',
+    'Draw an icon for my HTML page.', 'Draw a web page icon.',
+    'Draw a cat in HTML and save it as SVG.'])
+    assert.equal(requested(text), true, text);
+});
+
 test('asking for feedback about a presented drawing cannot waive evidence of delivery', () => {
   const { needsFile } = require('../main/pi-session/drawing-delivery.cjs');
   const required = text => needsFile({ lastStopReason: 'stop', messages: [
