@@ -168,11 +168,12 @@ async function create({ app, row, captured, currentActor, store, cache, workRoot
       }
     } catch (_) { /* Execution revalidates permissions if the saved workspace has moved. */ }
   }
-  const canContinue = !['claude', 'harness2'].includes(adapterId);
+  const canContinue = !Object.hasOwn(require('../agent-runtime/retired-runtimes.cjs'), adapterId);
   const [view, requirementDeliveryReceipts] = await Promise.all([require('./local-history-view.cjs').create({
     row: { ...row, ...(hostHistory && !row.title ? { title: row.taskTitle } : {}),
       deviceHistory: true, historyContentState: bodyMissing ? 'missing' : 'available' },
     readWindow, historyPreview: true, allowContinuation: canContinue, requirementPreview: true,
+    canForkOnDevice: access.isDeviceChat(row, access.classifyLocal(app, row.id, row)),
     choice: { ...selection, adapterId, name, label: name, accessMode }, historyOutputTaskIds: ids }),
     store.requirementOutputReceipts(app.getPath('userData'), captured.identity?.hub, captured.owner, row.id)]);
   view.toolDetail = async id => {
@@ -245,6 +246,7 @@ async function create({ app, row, captured, currentActor, store, cache, workRoot
       async snapshotAsync(verified) { await load(); return reader.snapshotAsync(verified); },
       async findImage(id) { await load(); return reader.findImage(id); },
       readSkill: item => reader.readSkill(item), readPlugin: (item, profile) => reader.readPlugin(item, profile),
+      packageFiles: item => reader.packageFiles?.(item) || [], missingOutputs: items => reader.missingOutputs?.(items),
       verifyPlugin: item => reader.verifyPlugin(item), deliveryLink: (...args) => reader.deliveryLink?.(...args),
     };
     require('./artifact-runtime').bindTurnArchives(view, async (scope, verified) => {

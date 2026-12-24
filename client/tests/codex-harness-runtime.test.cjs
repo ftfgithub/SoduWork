@@ -163,6 +163,20 @@ test('a persistently busy Runner returns a probe error after bounded retries', a
   assert.equal(result.state, 'error');
 });
 
+test('an installed dual-source CLI remains selectable without enterprise models when the Runner advertises its account route', async () => {
+  for (const [specSupported, detected, installed, expected] of [
+    [true, true, true, true], [false, true, true, false], [true, false, true, false], [true, true, false, false],
+  ]) {
+    const adapter = createRunnerRuntimeAdapter({
+      runtimeSpec: { ...runtimeCatalog.runtime('copilot'), vendorModels: specSupported },
+      runnerRuntime: { rpc: async () => ({ ok: true, data: { installed, state: 'nollm', vendorModels: detected } }) },
+    });
+    const result = await adapter.detect();
+    assert.equal(result.ok, expected);
+    assert.equal(Boolean(result.vendorAccountOnly), expected);
+  }
+});
+
 test('Runner substrate is selectable only when installation and authentication are ready', async () => {
   const states = [
     [{ installed: true, state: 'ready', version: '1.2.3', bin: 'agent.exe' }, true],
@@ -178,6 +192,45 @@ test('Runner substrate is selectable only when installation and authentication a
     const result = await adapter.detect();
     assert.equal(result.ok, expected, data.state);
     assert.equal(result.state, data.state);
+  }
+});
+
+test('account-only runtimes require a usable vendor account while managed and CLI-configured routes stay selectable', async () => {
+  const specs = runtimeCatalog.runnerRuntimes();
+  const accountOnly = specs.filter(item => item.modelMode === 'account' && !item.cliModelConfig);
+  assert.deepEqual(accountOnly.map(item => item.id).sort(), ['antigravity', 'codex', 'cursor', 'devin', 'traecli']);
+  for (const runtimeSpec of specs) {
+    const required = accountOnly.includes(runtimeSpec);
+    const data = { installed: true, state: 'ready', authStatus: 'unauthed' };
+    const adapter = createRunnerRuntimeAdapter({ runtimeSpec, runnerRuntime: { rpc: async () => ({ ok: true, data }) } });
+    if (runtimeSpec.id === 'freehand') {
+      assert.equal((await adapter.detect()).state, 'unsupported', 'an older Runner cannot authorize FreeHand');
+      data.accessControl = runtimeSpec.accessControl;
+      if (process.platform === 'win32') {
+        assert.equal((await adapter.detect()).state, 'unsupported', 'native Windows is not supported');
+        continue;
+      }
+    }
+    assert.equal((await adapter.detect()).ok, !required, runtimeSpec.id);
+    data.authStatus = 'authed';
+    assert.equal((await adapter.detect()).ok, true, runtimeSpec.id);
+    if (runtimeSpec.id === 'codex') continue;
+    data.authStatus = 'unknown';
+    assert.equal((await adapter.detect()).ok, !required, runtimeSpec.id + ' unresolved account check');
+    delete data.authStatus;
+    assert.equal((await adapter.detect()).ok, true, runtimeSpec.id + ' older CLI without a status command');
+    Object.assign(data, { setupState: 'bad', probe: { ok: false, historical: false } });
+    assert.equal((await adapter.detect()).ok, !required, runtimeSpec.id + ' current account failure');
+    data.probe.failureKind = 'account_auth_required';
+    assert.equal((await adapter.detect()).ok, runtimeSpec.modelMode !== 'account', runtimeSpec.id + ' tested auth failure');
+    data.probe.historical = true;
+    assert.equal((await adapter.detect()).ok, true, runtimeSpec.id + ' stale account failure');
+    data.probe.requiresAccountVerification = true;
+    const unresolved = await adapter.detect();
+    assert.equal(unresolved.ok, runtimeSpec.modelMode !== 'account', runtimeSpec.id + ' rejected route awaiting retest');
+    if (!unresolved.ok) assert.equal(unresolved.state, 'unknown');
+    data.authStatus = 'authed';
+    assert.equal((await adapter.detect()).ok, true, runtimeSpec.id + ' currently verified account');
   }
 });
 
@@ -609,6 +662,9 @@ test('a confirmed Runner answer supersedes an earlier timeout without another us
     [{ kind: 'text', streamId: 'answer', done: true, text: 'Plugin created.' }],
     [{ kind: 'say', streamId: 'answer', delta: true, text: 'Plugin created.' },
       { kind: 'say', streamId: 'answer', delta: true, done: true, text: '' }],
+    [{ kind: 'text', streamId: 'answer', done: false, text: 'Plugin created.' },
+      { kind: 'usage', usageScope: 'turn', usage: { input: 30, output: 4 } },
+      { kind: 'text', streamId: 'answer', done: true, text: '' }],
   ]) {
     const { result, snapshot } = await runScriptedHarnessTurn('', { items: [
       { seq: 1, kind: 'say', text: 'request timed out' },
@@ -624,11 +680,15 @@ test('a confirmed Runner answer supersedes an earlier timeout without another us
 test('Runner diagnostics stay failures without a subsequent answer or when the Runner reports failure', async () => {
   const timeout = { kind: 'say', text: 'request timed out' };
   const answer = { kind: 'say', text: 'Plugin created.' };
+  const retry = { kind: 'say', streamId: 'last', done: false, text: 'Retrying' };
+  const usage = { kind: 'usage', usageScope: 'turn', usage: { input: 30, output: 0 } };
   for (const [items, terminal] of [
     [[answer, timeout], {}],
     [[timeout, { kind: 'thinking', text: 'Trying again', done: true }], {}],
     [[timeout, answer, { kind: 'text', streamId: 'last', done: true, text: timeout.text }], {}],
-    [[timeout, answer, { kind: 'say', streamId: 'last', done: false, text: 'Retrying' }], {}],
+    [[timeout, answer, retry], {}],
+    [[timeout, retry, usage], {}],
+    [[timeout, answer, retry, usage], {}],
     [[timeout, answer], { status: 'failed' }],
     [[timeout, answer], { status: 'done', failureKind: 'execution_incomplete' }],
     [[timeout, answer], { status: 'done', error: 'Plugin validation failed' }],
@@ -881,6 +941,7 @@ for (const runtimeSpec of runtimeCatalog.runnerRuntimes()) {
     const runtime = {
       async rpc(op, payload) {
         calls.push({ op, payload });
+        if (op === 'runtime.detect') return require('./fixture/runner-access.cjs').runnerDetected(payload.key);
         if (op === 'runtime.models') return { ok: true, data: { ok: true, catalogAvailable: true, models: [{ id: 'account-model' }] } };
         if (op === 'job.dispatch') return { ok: true, data: { ref: expectedRef } };
         if (op === 'job.session') return { ok: true, data: {
@@ -907,7 +968,8 @@ for (const runtimeSpec of runtimeCatalog.runnerRuntimes()) {
     try {
       session = await adapter.createSession({
         runtimeId: 'test', identity: { clientId: 'test' },
-        native: { runner: { openOptions: { ref: alias, cwd: root } } },
+        native: { runner: { openOptions: { ref: alias, cwd: root,
+          ...require('./fixture/runner-access.cjs').interactiveGrant(runtimeSpec.id, root) } } },
       });
       assert.equal((await timeout(session.send({ text: 'RUN' }).completion)).ok, true);
       const dispatched = calls.find((row) => row.op === 'job.dispatch').payload;
