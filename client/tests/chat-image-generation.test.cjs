@@ -36,6 +36,7 @@ test('original drawing requests distinguish the subject from software, instructi
 test('the requested deliverable distinguishes a drawing in a page from a standalone image', () => {
   const { target } = require('../main/pi-session/drawing-delivery.cjs');
   for (const request of ['画一张住宅户型图', '绘制一个户型平面图', '画一朵花，html格式', '画一朵花，输出为 花.htm',
+    '画个小狗html', '画个小狗的HTML', '画个小狗Html5。', '画个鹈鹕骑自行车的html！', '用html画个小狗',
     '画一朵花，做成一个网页', '绘制一朵花，HTML 内嵌 SVG', '生成一张海报，HTML 格式', '画一只猫，用 HTML + CSS 实现',
     '画一朵花，参考 flower.png，输出 HTML', '画一朵花，HTML 格式，不要 PNG', 'Draw a flower in HTML with inline SVG.',
     '画一朵花，参考上传的 PNG 文件生成一个 HTML 页面', '画一朵花，HTML 格式，PNG 作为参考',
@@ -45,11 +46,12 @@ test('the requested deliverable distinguishes a drawing in a page from a standal
     'Draw a flower in HTML.', 'Draw a flower as a single HTML file.', 'Draw a flower as a web page.', 'Draw a cat as HTML, not PNG.'])
     assert.equal(target(request), 'html', request);
   for (const request of ['画一张住宅户型图，PNG格式', '画一朵花，不要 HTML 格式', '画一朵花，参考 flower.html', '画一张关于 HTML 的海报',
+    '画个小狗图片', '参考这个html画个小狗', '画个小狗，不要html', '用HTML画个小狗，导出PNG',
     '画一朵花，用 HTML 画布，导出 PNG', '画一朵花，SVG格式', '画一朵花，HTML 作为参考',
     '画一朵花，参考原来的 HTML 文件导出 SVG', 'Draw a flower in HTML and export SVG.',
     'Draw a flower based on an HTML file.', 'Draw a poster about HTML.', 'Draw in HTML and export as a PNG.'])
     assert.equal(target(request), 'image', request);
-  for (const request of ['画一朵花，HTML 和 PNG 各一份', '画一朵花，分别输出 SVG 和 HTML', 'Draw a flower, export both HTML and PNG.'])
+  for (const request of ['画个小狗，分别输出HTML和PNG', '画一朵花，HTML 和 PNG 各一份', '画一朵花，分别输出 SVG 和 HTML', 'Draw a flower, export both HTML and PNG.'])
     assert.equal(target(request), 'both', request);
   for (const request of ['画一张海报，导出为 PDF', 'Draw a chart as a PPTX file.', '画一朵花，只要 HTML 代码', 'Draw inline SVG.'])
     assert.equal(target(request), '', request);

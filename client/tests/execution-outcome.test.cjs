@@ -1,7 +1,20 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { recover } = require('../main/conversation/execution-outcome.cjs');
+const { capture, failureView, resumeOptions, recover } = require('../main/conversation/execution-outcome.cjs');
+
+test('only a matching local failure can show a delivery notice on resume', () => {
+  const failure = { state: 'failed', status: 'incomplete' };
+  const snapshot = { completion: { incompleteReason: 'missing-image' } };
+  const saved = { ...failure, executionOutcome: capture(failure, snapshot) };
+  assert.match(resumeOptions(saved).retainedFailureView.statusText, /本地图片/);
+  for (const patch of [{ state: 'completed' }, { state: 'running' }, { taskId: 'task' }, { cached: true },
+    { source: { id: 'remote' } }, { adapterId: 'other' }, { importedHistory: true }]) {
+    assert.equal(failureView({ ...saved, ...patch }), null);
+  }
+  assert.equal(capture(failure, { completion: { incompleteReason: 'private value' } }).incompleteReason, undefined);
+  assert.equal(capture({ state: 'completed', status: 'idle' }, snapshot).incompleteReason, undefined);
+});
 
 function row(patch = {}) {
   return { id: 'native', adapterId: 'pi', state: 'failed', status: 'failed',

@@ -37,14 +37,16 @@ _FORMATS = (
     ("image", r"图片|图像|插画|海报|\b(?:image|illustration|poster)\b"),
     ("document", r"(?:报告|文档|文本)(?:文件|附件)|(?:报告|文档).*下载|\b(?:document file|report file)\b"),
 )
-_DRAW = re.compile(r"^(?:(?:请|帮我|给我|麻烦|帮忙|再|能不能|可以)\s*)*(?:绘制|画(?:一|个|张|只|幅)|画出)|"
+_DRAW = re.compile(r"^(?:(?:请|帮我|给我|麻烦|帮忙|再|能不能|可以)\s*)*"
+                   r"(?:(?:使用|用|以|(?:参考|根据)\s*(?:这个|这份|该)?)\s*html5?\s*[,，]?\s*)?"
+                   r"(?:绘制|画(?:一|个|张|只|幅)|画出)|"
                    r"^(?:(?:can|could|would) you\s+)?(?:please\s+)?(?:draw|paint|illustrate)\s+", re.I)
 _PAGE = r"(?:\b(?:html5?|htm|web\s*page)\b|网页)"
 _DRAW_PAGE = re.compile(
     r"(?:导出|保存|输出|交付|只要|给我|制作|生成|做成|制成|存成|格式|形式|用|以|[,，;；\n]|\b(?:as|in|using|with|into)\s+)"
     r"\s*(?:为|成|是|[:：]|an?\s+)?\s*(?:一[个份张]\s*)?(?:单文件|单页|(?:single(?:[- ]file)?|standalone)\s+)?"
     r"(?:[^\s,，;；。]{1,80}\.)?" + _PAGE + r"|" + _PAGE + r"\s*(?:格式|文件|页面|网页|形式|版本|内嵌|实现|format\b)"
-    r"|[\u4e00-\u9fff]\s+html5?\s*[。.!]?\s*$", re.I | re.ASCII)
+    r"|[\u4e00-\u9fff]\s*html5?\s*[。.!！]?\s*$", re.I | re.ASCII)
 _SEPARATE = re.compile(r"分别|各一份|各一个|\b(?:both|separately)\b", re.I)
 _IMAGE_FORMAT = r"\b(?:png|jpe?g|gif|webp|svg)\b"
 _JOIN = r"\s*(?:和|与|及|、|and\b)\s*"
@@ -199,7 +201,8 @@ def requested(run):
     if verb:
         # Only an explicit request for separate files needs two outputs.
         # References and excluded formats must not add delivery requirements.
-        output = re.split(r"根据|参考|\b(?:using|from|based on)\b", text[verb.start():], maxsplit=1, flags=re.I)[0]
+        # A leading reference belongs to the drawing command, not the export that follows it.
+        output = re.split(r"根据|参考|\b(?:using|from|based on)\b", text[verb.end():], maxsplit=1, flags=re.I)[0]
         if drawing:
             output = re.sub(r"(?:不用|无需|不要|不需要|别用|\b(?:not|no)\b)\s*" + _IMAGE_FORMAT,
                             "", output, flags=re.I | re.ASCII)

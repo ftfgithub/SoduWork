@@ -200,6 +200,7 @@ test('native replay rechecks an indexed failure after the unavailable handle fin
   release();
   assert.equal((await reopening).ok, true);
   assert.equal(raw.opened[1].retainedExecutionFailure, true);
+  assert.equal(raw.opened[1].retainedFailureView.status, 'failed');
   await bridge.dispose();
 });
 

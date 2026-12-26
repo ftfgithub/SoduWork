@@ -19,6 +19,7 @@ const attachmentContract = require('./attachment-contract');
 const pluginContext = require('./plugin-context');
 const visionContract = require('./vision-contract');
 const outputContinuation = require('./output-continuation');
+const incompleteOutput = require('./incomplete-output.cjs');
 const { emptyAssistantStop } = require('./turn-outcome');
 const modelErrors = require('./model-errors');
 const goalQuality = require('../conversation/goal-quality');
@@ -670,22 +671,7 @@ function deriveStatus(state) {
 function statusText(state) {
   const s = deriveStatus(state);
   if (state.protocolIssue) return protocolGuard.reason(state.protocolIssue);
-  if (s === 'incomplete') {
-    if (state.incompleteReason === 'reasoning-limit') {
-      return '模型的单次输出上限已被思考内容用完，尚未生成答复。请检查模型管理中的最大输出量；也可降低模型支持的思考强度或选择其他模型后继续。部分模型不支持关闭思考。已有内容和工具结果已保留，不会自动重复执行。';
-    }
-    if (state.incompleteReason === 'context-full') {
-      return '会话上下文已超过模型窗口，自动压缩后仍未恢复。这个会话在新窗口模型下才能继续；请新建会话接着做，或在模型管理里检查该模型的上下文窗口配置。';
-    }
-    if (state.incompleteReason === 'missing-html') return '本轮未能核实所需的 HTML 文件。请检查会话成果中的网页文件。';
-    if (state.incompleteReason === 'missing-image') {
-      return '本轮未能确认生成了可打开的本地图片。请检查会话成果和图片生成工具。';
-    }
-    if (['action-handoff', 'output-loop', 'missing-answer'].includes(state.incompleteReason)) {
-      return '模型未能完成本轮请求，已停止自动重试。已有内容和工具结果已保留，可以检查原因后重试。';
-    }
-    return '回复达到单轮输出长度上限，自动续写后仍未完整。已有内容已保留，可以直接发送“继续”。';
-  }
+  if (s === 'incomplete') return incompleteOutput.text(state.incompleteReason) || incompleteOutput.text('length');
   if (s === 'unreachable') {
     const raw = (state.lastAssistantError || state.retryError || state.lastError || '').trim();
     const detail = modelErrors.forDisplay(raw, 200, state.lastAssistantError && state.lastErrorAfterToolResult, state.lastErrorLocalOnly);
@@ -730,7 +716,7 @@ function create({ archiveReplay = false } = {}) {
     status: () => deriveStatus(state),
     abort: () => { preparation.clear(state); state.aborted = true; },
     markIncomplete: (reason) => {
-      state.incompleteReason = ['action-handoff', 'output-loop', 'reasoning-limit', 'missing-answer', 'missing-image', 'missing-html', 'length', 'context-full'].includes(reason) ? reason : 'length';
+      state.incompleteReason = incompleteOutput.text(reason) ? reason : 'length';
     },
     recoverProtocol: () => {
       const last = state.messages[state.messages.length - 1];

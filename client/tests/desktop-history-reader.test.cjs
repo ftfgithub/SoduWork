@@ -68,6 +68,37 @@ test('desktop only pages device history without identity, private runtime state 
   assert.equal(f.replays(), 0);
 });
 
+test('only the last device page shows the saved failed delivery, including on a cached reopen', async t => {
+  const { reader, store, event, replays } = fixture(t);
+  const [row] = await store.register([{ id: 'drawing', adapterId: 'pi', state: 'failed', status: 'incomplete', live: true,
+    executionOutcome: { version: 1, source: 'runtime', state: 'failed', status: 'incomplete',
+      incompleteReason: 'missing-image', owner: 'private', statusText: 'private error' } }]);
+  await store.saveDeviceHistory(row.id, { snapshot: { messages: messages(42), tools: [] },
+    coverage: { complete: true } }, guard(row));
+  const { ref, snapshot } = await reader.request(event, row.id);
+  assert.equal(snapshot.status, 'incomplete');
+  assert.match(snapshot.statusText, /本地图片/);
+  assert.equal(snapshot.execution.readOnly, true);
+  assert.doesNotMatch(JSON.stringify(snapshot), /private/);
+  const older = await reader.request(event, ref, { messageEnd: 2, messageLimit: 40 });
+  assert.equal(older.snapshot.status, 'idle');
+  assert.ok(!older.snapshot.statusText);
+  const reopened = await reader.request(event, row.id);
+  assert.equal(reopened.snapshot.statusText, snapshot.statusText);
+  assert.equal(replays(), 0);
+});
+
+test('a partial device transcript never attaches the last failure to an earlier answer', async t => {
+  const { reader, store, event } = fixture(t);
+  const [row] = await store.register([{ id: 'partial', adapterId: 'pi', state: 'failed', status: 'incomplete' }]);
+  await store.saveDeviceHistory(row.id, { snapshot: { messages: messages(2), tools: [] },
+    coverage: { complete: false } }, guard(row));
+  const { snapshot } = await reader.request(event, row.id);
+  assert.equal(snapshot.historyRecovery.incomplete, true);
+  assert.equal(snapshot.status, 'idle');
+  assert.ok(!snapshot.statusText);
+});
+
 test('desktop replay keeps the preceding turn anchor without reopening the runtime or leaking receipts between pages', async t => {
   const { reader, store, event, replays } = fixture(t);
   const [row] = await store.register([{ id: 'timed' }]);

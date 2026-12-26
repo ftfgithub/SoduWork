@@ -157,7 +157,11 @@ function _snapshot(options, archiveSnapshot) {
     // without changing an actual provider failure or pending user decision.
     const failedBeforeOutput = queue.failure && !active && !ctx.inFlight && !controlled && !transcript.pendingUi &&
       ['idle', 'streaming', 'compacting'].includes(transcript.status);
+    const retained = !failedBeforeOutput && !ctx.skillSelectionFailure && !active && !ctx.inFlight &&
+      !transcript.pendingUi && transcript.status === 'idle' &&
+      !(transcript.history?.messageEnd < transcript.history?.totalMessages) && ctx.retainedFailureView;
     return { ...transcript,
+      ...(retained ? { ...retained, completion: { ...transcript.completion, ...retained.completion } } : {}),
       ...(failedBeforeOutput ? { status: 'unreachable', statusText: queue.failure.reason } : {}),
       ...(controlled ? { status: ['waiting', 'failed', 'blocked'].includes(controlled.status) ? 'waiting-user' :
       controlled.status === 'running' ? 'streaming' : 'idle', statusText: controlled.reason || '' } : {}),

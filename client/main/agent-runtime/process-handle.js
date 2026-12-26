@@ -101,9 +101,8 @@ function createProcessHandle({ ref, invoke, setProperty, release, onClose, confi
   function interrupted(error) {
     if (closed || lost) return;
     const valueBeforeLoss = state.data?.state, execution = valueBeforeLoss?.execution || {};
-    lostOutcome = Object.freeze({ version: 1, source: 'runtime',
-      state: state.data?.history?.state || '',
-      status: state.data?.history?.status || valueBeforeLoss?.status || state.data?.status || '' });
+    lostOutcome = Object.freeze(require('../conversation/execution-outcome.cjs').capture(
+      state.data?.history, { status: valueBeforeLoss?.status || state.data?.status, completion: valueBeforeLoss?.completion }));
     const queue = execution.turnQueue || {};
     interruptedWork = !state.data || Boolean(state.data.inFlight || execution.running || valueBeforeLoss?.pendingUi ||
       queue.active || queue.activeQueueId || execution.queue?.length || queue.queued?.length ||

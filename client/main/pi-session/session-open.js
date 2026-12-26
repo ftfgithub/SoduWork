@@ -41,7 +41,9 @@ async function open(opts) {
     get displayTitle() { return displayTitle; }, set displayTitle(value) { displayTitle = value; },
     get effectiveCwd() { return effectiveCwd; },
     get outputRoot() { return require('../conversation/delivery-workspace.cjs').root(effectiveCwd, opts.deliveryWorkspace); },
-    get failedLastTurn() { return failedLastTurn; }, set failedLastTurn(value) { failedLastTurn = value; },
+    get retainedFailureView() { return retainedFailureView; },
+    get failedLastTurn() { return failedLastTurn; },
+    set failedLastTurn(value) { failedLastTurn = value; retainedFailureView = null; },
     get finishTurnJournal() { return finishTurnJournal; },
     get goal() { return goal; },
     get goalCancelled() { return goalCancelled; }, set goalCancelled(value) { goalCancelled = value; },
@@ -505,6 +507,7 @@ async function open(opts) {
     },
   });
   let failedLastTurn = opts.retainedExecutionFailure === true;
+  let retainedFailureView = failedLastTurn ? opts.retainedFailureView : null;
   let skillSelectionFailure = null;
   const storedQuality = restoredQuality || (goal.intent === 'goal'
     ? goalQuality.fromEntries(piSession.sessionManager.getEntries()) : null);

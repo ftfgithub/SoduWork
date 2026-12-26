@@ -41,6 +41,10 @@ class DialogueDeliveryTests(unittest.TestCase):
 
     def test_drawing_delivery_uses_the_requested_output_not_a_reference_or_an_embedded_image(self):
         for text, expected in [
+            ("画个小狗html", "html"), ("画个小狗的HTML", "html"), ("画个小狗Html5。", "html"),
+            ("画个鹈鹕骑自行车的html！", "html"), ("用html画个小狗", "html"), ("画个小狗图片", "image"),
+            ("参考这个html画个小狗", "image"), ("参考这个html画个小狗，导出PNG", "png"), ("画个小狗，不要html", "image"),
+            ("用HTML画个小狗，导出PNG", "png"), ("画个小狗，分别输出HTML和PNG", "html+png"),
             ("画一朵花，html格式", "html"), ("生成一张海报，HTML 格式", "html"),
             ("画一朵花，HTML 内嵌 SVG", "html"), ("Draw a flower in HTML", "html"),
             ("画一朵花，HTML+CSS", "html"), ("画一朵花，HTML 格式，使用 SVG 绘制", "html"),

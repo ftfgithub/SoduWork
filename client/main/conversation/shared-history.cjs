@@ -1464,14 +1464,15 @@ function create({ app, session, workRoot, replayTaskCopy, identityOf = () => req
       if (initialReplay) {
         const previous = previousImport;
         // An older successful answer cannot disprove a later preflight failure.
-        if (previous?.state === 'failed' && executionOutcome.recover(previous)?.state !== 'completed' && displayed.state === 'completed') {
+        if (previous?.state === 'failed' && executionOutcome.recover(previous)?.state !== 'completed' &&
+            (displayed.state === 'completed' || (displayed.state === 'failed' && displayed.status === 'idle'))) {
           displayed = { ...displayed, state: previous.state, status: previous.status };
           retainedFailure = true;
         }
       }
-      const outcome = original.runtimeUnavailable && !retainedFailure ? original.executionOutcome : {
-        version: 1, source: 'runtime', state: displayed.state || '', status: displayed.status || snapshot.status || '',
-      };
+      const reason = retainedFailure ? previousImport.executionOutcome?.incompleteReason : snapshot.completion?.incompleteReason;
+      const outcome = original.runtimeUnavailable && !retainedFailure ? original.executionOutcome :
+        executionOutcome.capture(displayed, snapshot, reason);
       displayed = { ...displayed, runtimeUnavailable: original.runtimeUnavailable === true,
         runtimeFailure: original.runtimeUnavailable ? original.runtimeFailure : null,
         executionOutcome: outcome ? { ...outcome, owner: accountId(identity), hub: identity?.hub } : null };

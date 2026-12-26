@@ -7,7 +7,10 @@ const namedFiles = require('../../core/named-deliverables');
 const { formatExclusions } = require('../conversation/delivery-selection');
 const floorPlans = require('../../core/floor-plan-request');
 
-const DRAW = /^(?:(?:请|帮我|给我|麻烦|再|能不能|可以)\s*)*(?:绘制|画(?!面|质|风|法|笔|师|家))|^(?:(?:can|could|would) you\s+)?(?:please\s+)?(?:draw|paint|illustrate)\s+/i;
+const DRAW = new RegExp(
+  /^(?:(?:请|帮我|给我|麻烦|再|能不能|可以)\s*)*/.source +
+  /(?:(?:使用|用|以|(?:参考|根据)\s*(?:这个|这份|该)?)\s*html5?\s*[,，]?\s*)?/.source +
+  /(?:绘制|画(?!面|质|风|法|笔|师|家))|^(?:(?:can|could|would) you\s+)?(?:please\s+)?(?:draw|paint|illustrate)\s+/.source, 'i');
 const MAKE_IMAGE = /^(?:(?:请|帮我|给我|麻烦|再|能不能|可以)\s*)*(?:生成|制作|创作|设计)[^。！？\n]{0,80}(?:图片|图像|插画|插图|海报|图(?=$|[，。！？\s]))|^(?:(?:can|could|would) you\s+)?(?:please\s+)?(?:create|make|generate)\s+[^.!?\n]{0,80}\b(?:image|illustration|poster|drawing)\b/i;
 const IMAGE_SOFTWARE = /(?:图片|图像|插画|海报)[^。！？的\n]{0,12}(?:工具|软件|平台|应用|系统|器)|\b(?:image|illustration|poster|drawing)[ -]+(?:(?:processing|editing|sharing|compression) )?(?:viewer|reader|editor|generator|tool|app|platform|library|software)\b/i;
 const INLINE = /怎么|如何|提示词|教程|字符画|表情符号|(?:输出|提供|生成|给我|只要)(?:源|示例|SVG\s*)?代码|(?:不要|无需)(?:生成|绘制|画)|(?:只要|只需)(?:文字|链接)|\b(?:ascii|emoji|mermaid|inline|tutorial|prompt for|code snippet|source code|draw (?:inspiration|a conclusion|the conclusion))\b/i;
@@ -49,7 +52,7 @@ function target(text) {
   const value = String(text || '').trim();
   if (value.length > 2048 || !(DRAW.test(value) || MAKE_IMAGE.test(value) && !IMAGE_SOFTWARE.test(value))) return '';
   const { positive, output } = outputIntent(value);
-  const page = pageOutput.test(output) || /[\u4e00-\u9fff]\s+html5?\s*[。.!]?\s*$/i.test(output);
+  const page = pageOutput.test(output) || /[\u4e00-\u9fff]\s*html5?\s*[。.!]?\s*$/i.test(output);
   const request = page ? positive.replace(/\binline\s+svg\b/gi, 'embedded SVG') : value;
   if (INLINE.test(request) || OTHER_FORMAT.test(output) || /\bhtml5?\s*(?:源码|源?代码|code\b)/i.test(output)) return '';
   if (separate.test(output) && pair.test(output)) return 'both';

@@ -65,11 +65,40 @@ test('a style question and an honest model limitation can be answered without ge
   assert.ok(requests.every(request => !request.tools?.length));
 });
 
+test('reopening an incomplete drawing preserves its notice until the next successful turn', async t => {
+  const options = require('../main/conversation/execution-outcome.cjs').resumeOptions({
+    state: 'failed', status: 'incomplete', adapterId: 'pi',
+    executionOutcome: { version: 1, source: 'runtime', state: 'failed', status: 'incomplete', incompleteReason: 'missing-html' },
+  });
+  const { session, requests } = await setup(t, () => answer('OK'), { ephemeral: false, ...options });
+  assert.equal(session.snapshot().status, 'incomplete');
+  assert.equal(session.snapshot().completion.incomplete, true);
+  assert.match(session.snapshot().statusText, /HTML/);
+  assert.equal(requests.length, 0);
+  const result = await session.submit('请回复 OK').completion;
+  assert.equal(result.ok, true, result.reason);
+  assert.equal(session.snapshot().status, 'idle');
+  assert.equal(session.snapshot().completion.incomplete, false);
+  assert.equal(session.snapshot().statusText, '');
+  assert.equal(session.historyRow().state, 'completed');
+});
+
 test('a read-only turn cannot report a nonexistent drawing as completed', async t => {
   const { session, requests } = await setup(t, () => answer('完成了。[成品](cat.png)'), { readOnly: true });
   const result = await session.submit(drawing).completion;
   assert.equal(result.ok, false);
   assert.equal(requests.length, 1, 'A read-only session must not attempt a file-writing correction');
+});
+
+test('a compact Chinese HTML suffix accepts the written page without checking for an image', async t => {
+  const page = '<!doctype html><body>小狗</body>';
+  const { session, requests, draft } = await setup(t, (count, dir) => count === 1
+    ? write(path.join(dir, '小狗.html'), page) : answer('已创建 [小狗.html](小狗.html) 文件。'));
+  const result = await session.submit('画个小狗html').completion;
+  assert.equal(fs.readFileSync(path.join(draft, '小狗.html'), 'utf8'), page);
+  assert.equal(result.ok, true, result.reason);
+  assert.equal(result.snapshot.status, 'idle');
+  assert.equal(requests.length, 2);
 });
 
 test('a drawing delivered as HTML keeps its website preview without an extra raster', async t => {

@@ -11,6 +11,36 @@ function source(items, format = 'messages', pageSize = 20) {
   } };
 }
 
+test('a saved failure only describes the latest page and never replays untrusted text', async () => {
+  const f = source([{ role: 'user', text: 'first' }, { role: 'assistant', text: 'done' },
+    { role: 'user', text: 'next' }, { role: 'assistant', text: 'done' }]);
+  for (const reason of ['missing-html', 'private message', undefined]) {
+    const row = { id: 'native', adapterId: 'pi', state: 'failed', status: 'incomplete',
+      executionOutcome: { version: 1, source: 'runtime', state: 'failed', status: 'incomplete', incompleteReason: reason } };
+    const view = await create({ row, read: f.read, historyPreview: true });
+    assert.equal(view.snapshot().status, 'incomplete');
+    assert.match(view.snapshot().statusText, reason === 'missing-html' ? /HTML/ : /执行失败/);
+    assert.doesNotMatch(JSON.stringify(view.snapshot()), /private message/);
+    assert.equal(view.inFlight(), false);
+    assert.equal(view.status(), 'idle');
+    const first = await view.loadHistory({ messageEnd: 2 });
+    assert.equal(first.status, 'idle');
+    assert.ok(!first.statusText);
+    await view.close();
+  }
+});
+
+test('a pending submission takes precedence over a previous delivery failure', async () => {
+  const f = source([{ role: 'user', text: 'next' }]);
+  const row = { id: 'native', adapterId: 'pi', state: 'failed', status: 'incomplete', historyContentState: 'available' };
+  const view = await create({ row, read: f.read, historyPreview: true, allowContinuation: true,
+    pendingUserTail: { text: 'next', marker: { digest: 'pending' } } });
+  assert.equal(view.snapshot().historyRecovery.reasonCode, 'HISTORY_UNDISPATCHED_USER_TAIL');
+  assert.equal(view.snapshot().status, 'idle');
+  assert.ok(!view.snapshot().statusText);
+  await view.close();
+});
+
 test('plain cached replies become visible assistant blocks without rewriting their source', async () => {
   const items = Array.from({ length: 5 }, (_, i) => [
     { id: 'u' + i, role: 'user', text: 'Question ' + i },

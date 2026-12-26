@@ -1505,7 +1505,7 @@ function install({ app, ipcMain, BrowserWindow, identityOf, sendIdentityOf, capa
         resumedConversation: Boolean(resume && !work.bootstrap),
         // Replaying an archive is not evidence that a later failed attempt succeeded.
         retainedHistoryId: startSavedCopy ? undefined : local?.id,
-        retainedExecutionFailure: !startSavedCopy && (require('../conversation/execution-outcome.cjs').recover(local) || local)?.state === 'failed',
+        ...require('../conversation/execution-outcome.cjs').resumeOptions(startSavedCopy ? null : local),
         /* SDK uses the validated directory; the archive path remains separate. */
         resumeCwd: resume && !startDeviceSegment ? cwd : '',
         resumeAt: resume ? resume.at : 0,

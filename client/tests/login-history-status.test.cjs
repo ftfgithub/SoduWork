@@ -243,6 +243,24 @@ test('unmarked legacy failures and genuine preflight failures survive metadata-o
   assert.deepEqual(await f.states(), [['first', 'failed'], ['second', 'failed']]);
 });
 
+test('a failed delivery survives archive replay and a successful next turn clears its reason', async t => {
+  const f = await fixture(t), row = f.rows[0];
+  const failed = nativeSession(row, 'incomplete');
+  failed.snapshot().completion.incompleteReason = 'missing-html';
+  failed.snapshot().statusText = 'private runtime text';
+  await f.history.capture(failed, f.actor);
+  const saved = () => f.store.get(row.id).executionOutcome;
+  assert.equal(saved().incompleteReason, 'missing-html');
+  assert.doesNotMatch(JSON.stringify(saved()), /private runtime/);
+  await f.history.capture(nativeSession(row), f.actor, { initialReplay: true });
+  assert.equal(saved().incompleteReason, 'missing-html');
+  assert.equal(saved().status, 'incomplete');
+  assert.equal(chatState(f.store.get(row.id)), 'failed');
+  await f.history.capture(nativeSession(row), f.actor);
+  assert.equal(saved().incompleteReason, undefined);
+  assert.equal(chatState(f.store.get(row.id)), 'completed');
+});
+
 test('initial replay preserves genuine idle-loss failure and only a new successful execution replaces it', async t => {
   const f = await fixture(t), row = f.rows[0];
   const failed = nativeSession(row, 'unreachable');

@@ -8,7 +8,8 @@ const inputAttachments = require('./presented-input-attachments.cjs');
 
 // Passive history never constructs a runtime or imports source credentials.
 // Retain only indexes, cursors and fixed-size attachment reference digests between window reads.
-async function create({ row, read, readWindow, initialLimit, historyPreview = false, deriveInputRefs = false, allowContinuation = false, requirementPreview = false, ownerHistoryPreview = false, previewReason = '', previewReasonCode, choice,
+async function create({ row, read, readWindow, initialLimit, failure = require('./execution-outcome.cjs').failureView(row),
+  historyPreview = false, deriveInputRefs = false, allowContinuation = false, requirementPreview = false, ownerHistoryPreview = false, previewReason = '', previewReasonCode, choice,
   pendingUserTail, canForkOnDevice = false, unconfirmedUserTail = false, retiredTools = false, historyOutputTaskIds = [] }) {
   const MAX_BYTES = 8 * 1024 * 1024;
   let closed = false, pending, indexed = false;
@@ -48,6 +49,8 @@ async function create({ row, read, readWindow, initialLimit, historyPreview = fa
   else if (historyPreview && previewReason) value.historyRecovery = { mode: 'device-history', reason: previewReason };
   if (historyPreview && row.hasArchivedOutputs) value.hasArchivedOutputs = true;
   if (historyPreview && row.artifactBackupIncomplete) value.artifactBackupIncomplete = true;
+  // Build every page from the passive view, not the previous page's terminal status.
+  const base = value;
   const keyFor = (page, item, cursor, index) => page.format === 'events'
     ? 'stream:' + String(item.streamId || item.id || cursor + ':' + index)
     : 'message:' + cursor + ':' + index;
@@ -90,7 +93,9 @@ async function create({ row, read, readWindow, initialLimit, historyPreview = fa
         return publicMessage;
       });
       const hasInputs = presentedInputs.remember(publicMessages);
-      return { ...value, messages: publicMessages, tools, history: {
+      const latest = end === total() && visible.length && !requirementPreview &&
+        !base.historyRecovery?.incomplete && !base.historyRecovery?.reasonCode;
+      return { ...base, ...(latest ? failure : null), messages: publicMessages, tools, history: {
         totalMessages: total(), messageLimit: limit, pageBytes: bytes, messageIndices: indices,
         messageStart: indices[0] ?? end, messageEnd: end, truncated: indices.length < total(),
         // A different handle must issue its own read before opening attachments from this page.

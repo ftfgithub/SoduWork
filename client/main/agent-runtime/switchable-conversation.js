@@ -350,7 +350,7 @@ function create({ raw: initial, options, restored, openNative, disposeNative, pr
         resumePath: '', resumeCwd: '', runtimeConversationId: '',
         nativeDispatchId: '', nativeSessionStarted: undefined, verifyLegacySegment: false,
         // A fresh native segment does not replay the original archive's failure receipt.
-        retainedHistoryId: '', retainedExecutionFailure: false,
+        retainedHistoryId: '', retainedExecutionFailure: false, retainedFailureView: null,
         intent: '', mode: '', goal: '', acceptance: '', accessPolicy: policy, readOnly: policy?.mode === 'readonly',
         activePluginIds: before.activePlugins || [],
         contextPrompts: [...(options.contextPrompts || []), segments.brief(before)] };

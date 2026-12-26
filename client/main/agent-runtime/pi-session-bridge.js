@@ -274,8 +274,7 @@ function createPiSessionBridge(options) {
       if ((legacyOptions.adapterId || 'pi') === 'pi' && legacyOptions.retainedHistoryId && replicaHistory?.indexedRow) {
         // Disposal can flush a newer failed attempt after IPC read the initial row.
         const indexed = await replicaHistory.indexedRow(legacyOptions.retainedHistoryId);
-        if (indexed) legacyOptions.retainedExecutionFailure =
-          (require('../conversation/execution-outcome.cjs').recover(indexed) || indexed).state === 'failed';
+        if (indexed) Object.assign(legacyOptions, require('../conversation/execution-outcome.cjs').resumeOptions(indexed));
       }
       ({ options: legacyOptions, row: restored, replaceModel } = switchable.resumeOptions(legacyOptions));
       if (legacyOptions.workConversation || legacyOptions.workConversationId) {

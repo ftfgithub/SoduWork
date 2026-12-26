@@ -273,6 +273,7 @@ function create({ app, session, store, trusted = require('../access-control/pref
     }
     let first = true;
     const view = await createView({
+      failure: page.partial ? null : require('./execution-outcome.cjs').failureView(row),
       row: { id: row.id, title: row.title, adapterId: row.adapterId, displayName: row.displayName,
         deviceHistory: true, historyContentState: hasBody || workCards.workOnly ? 'available' : 'missing' },
       initialLimit: 40, historyPreview: true, allowContinuation: hasBody, choice: model,
